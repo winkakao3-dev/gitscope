@@ -9,9 +9,8 @@ de 0 a 100 con desglose por dimensiones.
 Rust era la otra opción. Va a Go porque:
 
 - El 80 % del trabajo es I/O y parseo de texto, no cómputo intensivo. Las goroutines +
-  `errgroup` dan paralelismo real sobre miles de archivos con 10 líneas de código.
-- `go-git` es una implementación de Git pura en Go: leemos historia sin depender del
-  binario `git` instalado ni de `exec`.
+  canales con worker pool dan paralelismo real sobre miles de archivos con 10 líneas de código.
+- `go-git` abre el repositorio, resuelve HEAD y recorre el árbol sin procesos externos.
 - `go:embed` permite meter la UI web dentro del binario → un solo ejecutable, cero assets sueltos.
 - Compila en ~2 s. Iterar duele menos.
 
@@ -35,8 +34,8 @@ Un analizador que miente no sirve. Tres reglas:
 gitscope/
 ├── cmd/gitscope/main.go          # CLI: flags, orquestación, salida
 ├── internal/
-│   ├── repo/                     # Apertura y snapshot del repositorio
-│   ├── history/                  # Commits, autores, churn temporal
+│   ├── repo/                     # Apertura y snapshot del repositorio (go-git)
+│   ├── history/                  # Commits, autores, churn temporal (git log --numstat)
 │   ├── languages/                # Detección de lenguaje por extensión/shebang
 │   ├── metrics/                  # LOC, complejidad, hotspots
 │   ├── deps/                     # Grafo de dependencias (internas y externas)
@@ -276,7 +275,24 @@ main
 | 5 | UI HTML: treemap, grafo de dependencias, timeline | ✅ |
 | 6 | Pruebas sobre repo real + README + pulido | ✅ |
 
-## 7. Fase 2 (fuera del MVP)
+## 7. Decisiones que cambiaron durante la implementación
+
+Tres cosas no salieron como estaban planeadas. Conviene dejarlas escritas:
+
+1. **El historial no se lee con `go-git`.** `commit.Stats()` recalcula el diff de cada
+   commit en Go: en un repo de 2 000 commits eso son decenas de segundos. Se cambió a
+   una única pasada de `git log --numstat --no-renames`, que es el diff de C y tarda
+   milisegundos. `go-git` sigue abriendo el repo y leyendo el árbol de HEAD.
+2. **Los tests no penalizan Architecture.** Los ficheros de test de 3 000 líneas y los
+   `.md` generados son reales, pero juzgarlos dos veces (en Architecture y en Testing)
+   hundía la nota de cualquier proyecto bien testeado. Ahora solo cuenta el código de
+   producción; el resto se evalúa en su propia dimensión.
+3. **`?` no cuenta como bifurcación en TS/JS.** El encadenamiento opcional (`?.`) y las
+   anotaciones de tipo (`?:`) aparecen constantemente y disparaban la complejidad de
+   forma absurda. Fuera del catálogo de palabras de decisión salvo en Rust, donde `=>`
+   sí es una rama de `match`.
+
+## 8. Fase 2 (fuera del MVP)
 
 - Comparativa entre dos commits/ramas (`gitscope diff main..feature`)
 - Detección de código duplicado por fingerprint de tokens

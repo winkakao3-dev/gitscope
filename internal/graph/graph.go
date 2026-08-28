@@ -210,7 +210,11 @@ func heatTree(n *Node) {
 	}
 	var apply func(*Node)
 	apply = func(x *Node) {
-		x.Heat = float64(x.Churn) / max * 100
+		h := float64(x.Churn) / max * 100
+		if h > 100 {
+			h = 100
+		}
+		x.Heat = h
 		for _, c := range x.Children {
 			apply(c)
 		}

@@ -132,6 +132,7 @@ func parse(raw string) *History {
 	h := &History{
 		Types:      map[string]int{},
 		ChurnIndex: map[string]*FileChurn{},
+		ByMonth:    []Bucket{},
 	}
 	authorIdx := map[string]*Author{}
 	months := map[string]int{}

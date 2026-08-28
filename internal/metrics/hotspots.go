@@ -100,7 +100,7 @@ func ComputeHotspots(all []FileMetrics, hist *history.History, limit int) []Hots
 // StaleComplexFiles returns complex files nobody has touched in a long time:
 // dangerous because the knowledge about them has already evaporated.
 func StaleComplexFiles(all []FileMetrics, hist *history.History, limit int) []Hotspot {
-	var out []Hotspot
+	out := make([]Hotspot, 0)
 	cutoff := time.Now().AddDate(-1, 0, 0)
 	for _, f := range all {
 		if f.Complexity < 40 && f.Code < 400 {

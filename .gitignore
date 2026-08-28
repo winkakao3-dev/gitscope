@@ -1,0 +1,21 @@
+# Binarios compilados
+/gitscope
+/gitscope.exe
+/bin/
+/dist/
+
+# Informes generados (solo los de la raíz; el de internal/report/assets es código fuente)
+/gitscope-*.html
+/gitscope-*.json
+/report.html
+/report.json
+
+# Cobertura
+*.out
+coverage.txt
+coverage.html
+
+# Entorno
+.DS_Store
+.env
+*.local

@@ -208,6 +208,9 @@ func Build(r *repo.Repository) *Graph {
 	}
 
 	g.Cycles = findCycles(g)
+	if g.Cycles == nil {
+		g.Cycles = [][]string{}
+	}
 	g.MaxDepth = maxDepth(g)
 	g.rank()
 	return g
@@ -473,6 +476,10 @@ func pyImports(src, file string) []string {
 		out = append(out, strings.ReplaceAll(strings.Trim(target, "/"), "/", "."))
 	}
 	for _, m := range pyFromRe.FindAllStringSubmatch(src, -1) {
+		// Relative imports are already handled above with their dotted form.
+		if strings.HasPrefix(m[1], ".") {
+			continue
+		}
 		out = append(out, m[1])
 	}
 	for _, m := range pyImportRe.FindAllStringSubmatch(src, -1) {

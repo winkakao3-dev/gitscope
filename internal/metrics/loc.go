@@ -192,20 +192,23 @@ func AnalyzeFile(f repo.FileEntry) FileMetrics {
 		if startsFunction(line, lang) {
 			m.Funcs++
 			funcStart = i
-			funcDepth = depth
+			if lang.Braced {
+				funcDepth = depth
+			} else {
+				funcDepth = indentLevel(line)
+			}
 			continue
 		}
 		if funcStart >= 0 {
 			end := false
 			if lang.Braced {
-				if depth <= funcDepth && i > funcStart {
-					end = true
-				}
+				// The block ends once the brace depth drops below the body depth.
+				end = depth < funcDepth && i > funcStart
 			} else if lvl := indentLevel(line); lvl <= funcDepth && i > funcStart {
 				end = true
 			}
 			if end {
-				if size := i - funcStart; size > m.LongestFunc {
+				if size := i - funcStart + 1; size > m.LongestFunc {
 					m.LongestFunc = size
 				}
 				funcStart = -1
@@ -290,11 +293,13 @@ func countTernary(s string) int {
 		if s[i] != '?' {
 			continue
 		}
-		if i+1 < len(s) {
-			next := s[i+1]
-			if next == ':' || next == '.' || next == '?' {
-				continue
-			}
+		// Optional chaining (?.), nullish coalescing (??) and type
+		// annotations (?:) are not branches.
+		if i+1 < len(s) && (s[i+1] == ':' || s[i+1] == '.' || s[i+1] == '?') {
+			continue
+		}
+		if i > 0 && s[i-1] == '?' {
+			continue
 		}
 		n++
 	}

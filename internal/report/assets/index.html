@@ -689,7 +689,7 @@ function renderActivity(){
   const total = types.reduce((s,[,v])=>s+v,0)||1;
   ct.appendChild(el('h3','','Commit types'));
   const box = el('div');
-  types.forEach(([k,v])=>{ box.appendChild(barRow(k, v, total, 'var(--purple,'+'var(--accent))', (v/total*100).toFixed(0)+'%')); });
+  types.forEach(([k,v])=>{ box.appendChild(barRow(k, v, total, 'var(--accent)', (v/total*100).toFixed(0)+'%')); });
   ct.appendChild(box);
 }
 

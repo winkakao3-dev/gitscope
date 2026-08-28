@@ -16,6 +16,7 @@ import (
 	"github.com/gitscope/gitscope/internal/deps"
 	"github.com/gitscope/gitscope/internal/graph"
 	"github.com/gitscope/gitscope/internal/history"
+	"github.com/gitscope/gitscope/internal/languages"
 	"github.com/gitscope/gitscope/internal/metrics"
 	"github.com/gitscope/gitscope/internal/repo"
 	"github.com/gitscope/gitscope/internal/todos"
@@ -70,7 +71,7 @@ const (
 // Evaluate scores all four dimensions and combines them.
 func Evaluate(in Input) Report {
 	arch := architecture(in)
-	test := testing(in)
+	test := testingScore(in)
 	docs := documentation(in)
 	depsDim := dependencies(in)
 
@@ -153,14 +154,16 @@ func architecture(in Input) Dimension {
 		add(&d.Findings, -int(penalty), fmt.Sprintf("%d import cycle(s) detected", n), strings.TrimRight(sb.String(), "\n"))
 	}
 
+	// Only production code counts against architecture: oversized tests and
+	// generated docs are judged on their own dimensions.
 	var giants []string
 	for _, f := range in.Files {
-		if f.Code > 800 {
+		if f.Code > 800 && !f.IsTest && !languages.Get(f.Lang).Prose {
 			giants = append(giants, fmt.Sprintf("%s (%d)", f.Path, f.Code))
 		}
 	}
 	if len(giants) > 0 {
-		penalty := math.Min(25, float64(len(giants))*3)
+		penalty := math.Min(30, float64(len(giants))*4)
 		score -= penalty
 		sort.Slice(giants, func(i, j int) bool { return len(giants[i]) > len(giants[j]) })
 		detail := strings.Join(giants, "\n")
@@ -170,10 +173,27 @@ func architecture(in Input) Dimension {
 		add(&d.Findings, -int(penalty), fmt.Sprintf("%d file(s) over 800 lines of code", len(giants)), detail)
 	}
 
+	var monoliths []string
+	for _, f := range in.Files {
+		if f.Code > 2000 && !f.IsTest && !languages.Get(f.Lang).Prose {
+			monoliths = append(monoliths, fmt.Sprintf("%s (%d)", f.Path, f.Code))
+		}
+	}
+	if len(monoliths) > 0 {
+		penalty := math.Min(20, float64(len(monoliths))*10)
+		score -= penalty
+		sort.Slice(monoliths, func(i, j int) bool { return len(monoliths[i]) > len(monoliths[j]) })
+		detail := strings.Join(monoliths, "\n")
+		if len(monoliths) > 3 {
+			detail = strings.Join(monoliths[:3], "\n")
+		}
+		add(&d.Findings, -int(penalty), fmt.Sprintf("%d file(s) over 2 000 lines", len(monoliths)), detail)
+	}
+
 	if in.Summary.Files > 0 {
 		avg := in.Summary.AvgFileLOC
-		if avg > 400 {
-			penalty := math.Min(12, (avg-400)/50*3)
+		if avg > 250 {
+			penalty := math.Min(18, (avg-250)/40*3)
 			score -= penalty
 			add(&d.Findings, -int(penalty), fmt.Sprintf("average file is %.0f lines", avg), "large files are harder to review and reason about")
 		} else if avg < 150 {
@@ -244,7 +264,8 @@ func architecture(in Input) Dimension {
 
 // -------------------------------------------------------------------- testing
 
-func testing(in Input) Dimension {
+// testingScore measures how much of the codebase is protected by tests.
+func testingScore(in Input) Dimension {
 	d := Dimension{Key: "testing", Label: "Testing", Score: 100, Weight: wTesting}
 
 	testFiles, testLOC, prodFiles, prodLOC := 0, 0, 0, 0
