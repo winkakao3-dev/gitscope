@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitScope · Repository Report</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel-2:#1c2128; --border:#30363d;
+    --text:#e6edf3; --dim:#8b949e; --faint:#6e7681;
+    --accent:#a371f7; --blue:#58a6ff; --green:#3fb950; --yellow:#d29922; --red:#f85149; --orange:#db6d28;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--blue);text-decoration:none}
+  .layout{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+  aside{
+    border-right:1px solid var(--border); padding:24px 14px; position:sticky; top:0; height:100vh;
+    overflow-y:auto; background:var(--panel);
+  }
+  .brand{font-weight:700;font-size:16px;letter-spacing:.3px;margin-bottom:2px}
+  .brand span{color:var(--accent)}
+  .brand-sub{font-size:11px;color:var(--faint);margin-bottom:22px;font-family:var(--mono)}
+  nav a{
+    display:block;padding:7px 10px;border-radius:6px;color:var(--dim);font-size:13px;margin-bottom:2px;
+  }
+  nav a:hover{background:var(--panel-2);color:var(--text)}
+  main{padding:28px 34px 80px;max-width:1400px}
+  h2{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);
+     margin:38px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+  h2:first-child{margin-top:0}
+  h3{font-size:14px;margin:0 0 10px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:1100px){.g2,.g3,.g4{grid-template-columns:1fr 1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px}
+  .card h3{display:flex;align-items:center;justify-content:space-between}
+  .muted{color:var(--dim)}
+  .tiny{font-size:11px;color:var(--faint)}
+  .mono{font-family:var(--mono)}
+
+  /* header */
+  header{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+  .title{font-size:26px;font-weight:700;margin:0}
+  .title .sep{color:var(--faint);font-weight:400;margin:0 8px}
+  .meta{color:var(--dim);font-size:12.5px;font-family:var(--mono);margin-top:6px}
+  .ring{position:relative;width:132px;height:132px;flex:0 0 auto}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num{font-size:32px;font-weight:700;line-height:1}
+  .ring .grade{font-size:12px;color:var(--dim);letter-spacing:1px}
+
+  /* bars */
+  .bar-row{display:grid;grid-template-columns:132px 1fr 42px;align-items:center;gap:12px;margin-bottom:9px}
+  .bar-row .lbl{font-size:13px}
+  .track{height:10px;background:var(--panel-2);border-radius:5px;overflow:hidden}
+  .fill{height:100%;border-radius:5px;width:0;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .bar-row .num{text-align:right;font-family:var(--mono);font-size:12.5px}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+  .stat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--faint)}
+  .stat .v{font-size:22px;font-weight:650;margin-top:4px;font-family:var(--mono)}
+  .stat .s{font-size:11.5px;color:var(--dim);margin-top:2px}
+
+  /* treemap */
+  .tm-wrap{position:relative}
+  .crumbs{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap;font-size:12px}
+  .crumb{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:3px 9px;cursor:pointer;color:var(--dim)}
+  .crumb:hover{color:var(--text);border-color:var(--faint)}
+  .crumb.active{color:var(--text);border-color:var(--accent)}
+  #treemap{width:100%;height:520px;display:block;border-radius:8px;background:var(--panel-2)}
+  .tm-cell{cursor:pointer}
+  .tm-cell rect{stroke:#0d1117;stroke-width:1;transition:opacity .15s}
+  .tm-cell:hover rect{opacity:.75}
+  .tm-label{font-size:11px;fill:#fff;pointer-events:none;font-weight:600}
+  .tm-sub{font-size:9.5px;fill:rgba(255,255,255,.72);pointer-events:none}
+
+  /* graph */
+  #depgraph{width:100%;height:460px;display:block;border-radius:8px;background:var(--panel-2)}
+  .link{stroke:#484f58;stroke-width:1;fill:none}
+  .link.cycle{stroke:var(--red);stroke-width:1.8}
+  .node{cursor:pointer}
+  .node circle{stroke:#0d1117;stroke-width:1.5}
+  .node text{font-size:9px;fill:var(--dim);pointer-events:none}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--faint);
+     padding:0 10px 8px;border-bottom:1px solid var(--border);font-weight:600}
+  td{padding:7px 10px;border-bottom:1px solid #21262d;vertical-align:top}
+  tr:hover td{background:var(--panel-2)}
+  .path{font-family:var(--mono);font-size:12px;word-break:break-all}
+  .tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:20px;border:1px solid var(--border);
+       color:var(--dim);margin-right:4px;background:var(--panel-2)}
+  .tag.red{border-color:#5c2226;color:var(--red);background:#2b1416}
+  .tag.yellow{border-color:#5c4813;color:var(--yellow);background:#2b2410}
+  .tag.green{border-color:#1f4d2b;color:var(--green);background:#12261a}
+  .tag.blue{border-color:#1f3f6b;color:var(--blue);background:#101d2e}
+  .pill{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+
+  details.findings{margin-top:8px}
+  details summary{cursor:pointer;color:var(--dim);font-size:12px;user-select:none}
+  details summary:hover{color:var(--text)}
+  .finding{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #21262d;font-size:12.5px}
+  .impact{font-family:var(--mono);font-weight:700;width:38px;flex:0 0 auto;text-align:right}
+  .finding .detail{color:var(--faint);font-size:11.5px;font-family:var(--mono);white-space:pre-wrap;margin-top:3px}
+
+  .legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px}
+  .legend div{font-size:12px;color:var(--dim);display:flex;align-items:center}
+
+  .heat-cell{width:100%;aspect-ratio:1;border-radius:3px}
+  .heatmap{display:grid;grid-template-columns:repeat(24,1fr);gap:3px}
+  .heatmap-lbl{font-size:10px;color:var(--faint);font-family:var(--mono)}
+
+  .toolbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .btn{background:var(--panel-2);border:1px solid var(--border);color:var(--dim);border-radius:6px;
+       padding:4px 11px;font-size:12px;cursor:pointer}
+  .btn:hover{color:var(--text);border-color:var(--faint)}
+  .btn.active{color:#fff;border-color:var(--accent);background:#2a1f3d}
+  footer{margin-top:50px;color:var(--faint);font-size:11.5px;text-align:center}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">Git<span>Scope</span></div>
+    <div class="brand-sub" id="brand-sub"></div>
+    <nav>
+      <a href="#health">Health</a>
+      <a href="#overview">Overview</a>
+      <a href="#languages">Languages</a>
+      <a href="#map">Project map</a>
+      <a href="#deps">Dependencies</a>
+      <a href="#activity">Activity</a>
+      <a href="#people">Contributors</a>
+      <a href="#risk">Risk &amp; hotspots</a>
+      <a href="#complexity">Complexity</a>
+      <a href="#churn">Churn</a>
+      <a href="#debt">Technical debt</a>
+      <a href="#external">External deps</a>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <div style="flex:1;min-width:280px">
+        <h1 class="title"><span id="repo-name"></span><span class="sep">/</span><span class="muted" id="repo-branch"></span></h1>
+        <div class="meta" id="repo-meta"></div>
+        <div class="muted" id="repo-remote" style="font-size:12px;margin-top:4px"></div>
+      </div>
+      <div class="ring">
+        <svg width="132" height="132" viewBox="0 0 132 132">
+          <circle cx="66" cy="66" r="56" fill="none" stroke="#21262d" stroke-width="12"/>
+          <circle id="ring-fill" cx="66" cy="66" r="56" fill="none" stroke="var(--green)" stroke-width="12"
+                  stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"
+                  style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)"/>
+        </svg>
+        <div class="val"><div class="num" id="score-num">—</div><div class="grade" id="score-grade"></div></div>
+      </div>
+    </header>
+
+    <p class="muted" id="verdict" style="margin:14px 0 0;font-size:14px"></p>
+
+    <h2 id="health">Repository health</h2>
+    <div class="card" id="health-card"></div>
+
+    <div id="highlights"></div>
+
+    <h2 id="overview">Overview</h2>
+    <div class="stats" id="stats"></div>
+
+    <h2 id="languages">Languages</h2>
+    <div class="card">
+      <div id="lang-bars"></div>
+      <div class="legend" id="lang-legend"></div>
+    </div>
+
+    <h2 id="map">Project map</h2>
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn active" data-tm="value">Size by lines</button>
+        <button class="btn" data-tm="complexity">Size by complexity</button>
+        <button class="btn" data-tm="churn">Size by churn</button>
+        <button class="btn" data-tm-color="lang">Colour: language</button>
+        <button class="btn active" data-tm-color="heat">Colour: heat</button>
+      </div>
+      <div class="crumbs" id="tm-crumbs"></div>
+      <div class="tm-wrap"><svg id="treemap"></svg></div>
+      <div class="tiny" style="margin-top:10px">Click a directory to zoom in. Area = selected metric, colour = dominant language or change heat.</div>
+    </div>
+
+    <h2 id="deps">Dependency graph</h2>
+    <div class="card">
+      <div class="toolbar">
+        <span class="tiny" id="dep-summary"></span>
+      </div>
+      <svg id="depgraph"></svg>
+      <div class="tiny" style="margin-top:8px">Nodes are packages, size scales with lines of code, red edges are import cycles. Drag to rearrange.</div>
+      <div id="cycles"></div>
+    </div>
+
+    <h2 id="activity">Commit activity</h2>
+    <div class="card">
+      <h3>Commits per month</h3>
+      <svg id="timeline" width="100%" height="150"></svg>
+      <div class="grid g2" style="margin-top:22px">
+        <div><h3>By weekday</h3><div id="weekday"></div></div>
+        <div><h3>By hour of day</h3><div class="heatmap" id="hourmap"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:4px" class="heatmap-lbl">
+            <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+        </div>
+      </div>
+      <div id="ctypes" style="margin-top:20px"></div>
+    </div>
+
+    <h2 id="people">Contributors</h2>
+    <div class="card" id="contributors"></div>
+
+    <h2 id="risk">Risk &amp; hotspots</h2>
+    <div class="card">
+      <h3>Files where change and complexity collide</h3>
+      <div id="hotspots"></div>
+      <h3 style="margin-top:24px">Recent commits</h3>
+      <div id="recent"></div>
+    </div>
+
+    <h2 id="complexity">Complexity</h2>
+    <div class="grid g2">
+      <div class="card"><h3>Distribution</h3><div id="cplx-dist"></div></div>
+      <div class="card"><h3>Most complex files</h3><div id="cplx-top"></div></div>
+    </div>
+
+    <h2 id="churn">Most modified files</h2>
+    <div class="card" id="churn-table"></div>
+
+    <h2 id="debt">Technical debt</h2>
+    <div class="card" id="debt-card"></div>
+
+    <h2 id="external">External dependencies</h2>
+    <div class="card" id="external-card"></div>
+
+    <footer>Generated by GitScope · <span id="gen-time"></span></footer>
+  </main>
+</div>
+
+<script>
+const DATA = /*__GITSCOPE_DATA__*/{};
+
+/* ---------------------------------------------------------------- utilities */
+const $ = (s, r=document) => r.querySelector(s);
+const el = (t, cls, html) => { const e=document.createElement(t); if(cls) e.className=cls; if(html!==undefined) e.innerHTML=html; return e; };
+const nf = n => (n||0).toLocaleString('en-US');
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const scoreColor = s => s>=80 ? 'var(--green)' : s>=60 ? 'var(--yellow)' : 'var(--red)';
+const fade = (hex, a) => {
+  if(!hex || hex[0] !== '#') return 'var(--panel-2)';
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+};
+const heatColor = h => {
+  // blue -> yellow -> red
+  const t = Math.max(0, Math.min(1, h/100));
+  if (t < .5) { const u=t/.5; return `rgb(${Math.round(56+u*(210-56))},${Math.round(139+u*(153-139))},${Math.round(253-u*(253-60))})`; }
+  const u=(t-.5)/.5; return `rgb(${Math.round(210+u*(248-210))},${Math.round(153-u*(92))},${Math.round(60+u*(73-60))})`;
+};
+const shortPath = (p, n=44) => p.length<=n ? p : '…'+p.slice(-(n-1));
+
+/* ------------------------------------------------------------------- header */
+function renderHeader(){
+  const m = DATA.meta || {}, h = DATA.health || {};
+  $('#repo-name').textContent = m.name || 'repository';
+  $('#repo-branch').textContent = m.branch || 'HEAD';
+  $('#brand-sub').textContent = (m.branch||'HEAD') + ' @ ' + (m.head||'').slice(0,7);
+  const parts = [];
+  if (m.head) parts.push((m.head||'').slice(0,8));
+  parts.push(nf(m.files)+' files');
+  parts.push(nf(DATA.loc ? DATA.loc.total : 0)+' lines');
+  parts.push(m.durationMs+'ms');
+  $('#repo-meta').textContent = parts.join('  ·  ');
+  if (m.remote) { const a = el('a','',esc(m.remote)); a.href = m.remote; $('#repo-remote').appendChild(a); }
+
+  const score = Math.round(h.score || 0);
+  $('#score-num').textContent = score;
+  $('#score-grade').textContent = h.grade || '';
+  $('#score-num').style.color = scoreColor(score);
+  const C = 2*Math.PI*56;
+  const fill = $('#ring-fill');
+  fill.style.stroke = scoreColor(score);
+  requestAnimationFrame(()=>{ fill.style.strokeDashoffset = C - C*(score/100); });
+  $('#verdict').textContent = h.verdict || '';
+  $('#gen-time').textContent = new Date(m.generatedAt).toLocaleString();
+}
+
+/* ------------------------------------------------------------------- health */
+function barRow(label, value, max, color, right){
+  const row = el('div','bar-row');
+  row.appendChild(el('div','lbl', esc(label)));
+  const track = el('div','track');
+  const fill = el('div','fill');
+  fill.style.background = color;
+  track.appendChild(fill);
+  row.appendChild(track);
+  row.appendChild(el('div','num', esc(right!==undefined?right:Math.round(value)+'')));
+  requestAnimationFrame(()=>{ fill.style.width = Math.min(100, max? value/max*100 : value) + '%'; });
+  return row;
+}
+
+function renderHealth(){
+  const h = DATA.health || {};
+  const card = $('#health-card');
+  card.innerHTML = '';
+  (h.dimensions||[]).forEach(d => {
+    card.appendChild(barRow(d.label, d.score, 100, scoreColor(d.score), String(Math.round(d.score))));
+    const det = el('details','findings');
+    det.appendChild(el('summary','', `${(d.findings||[]).length} findings · ${esc(d.summary||'')}`));
+    const box = el('div');
+    (d.findings||[]).slice().sort((a,b)=>a.impact-b.impact).forEach(f => {
+      const r = el('div','finding');
+      r.appendChild(el('div','impact', (f.impact>0?'+':'')+f.impact)).style.color = f.impact<0 ? 'var(--red)' : 'var(--green)';
+      const body = el('div');
+      body.appendChild(el('div','', esc(f.message)));
+      if (f.detail) body.appendChild(el('div','detail', esc(f.detail)));
+      r.appendChild(body);
+      box.appendChild(r);
+    });
+    det.appendChild(box);
+    card.appendChild(det);
+  });
+
+  const hl = $('#highlights'); hl.innerHTML='';
+  const has = (h.highlights && h.highlights.length) || (h.risks && h.risks.length);
+  if (!has) return;
+  const wrap = el('div','grid g2');
+  wrap.style.marginTop = '22px';
+  if (h.highlights && h.highlights.length){
+    const c = el('div','card');
+    c.appendChild(el('h3','','<span style="color:var(--green)">✓</span> Highlights'));
+    const ul = el('div');
+    h.highlights.forEach(x => ul.appendChild(el('div','muted', esc(x))).style.marginBottom='6px');
+    c.appendChild(ul); wrap.appendChild(c);
+  }
+  if (h.risks && h.risks.length){
+    const c = el('div','card');
+    c.appendChild(el('h3','','<span style="color:var(--red)">▲</span> Risks'));
+    h.risks.forEach(x => { const d = el('div','muted', esc(x)); d.style.marginBottom='6px'; c.appendChild(d); });
+    wrap.appendChild(c);
+  }
+  hl.appendChild(wrap);
+}
+
+/* ----------------------------------------------------------------- overview */
+function renderStats(){
+  const s = $('#stats'); s.innerHTML='';
+  const loc = DATA.loc||{}, his = DATA.history||{}, d = DATA.dependencies||{};
+  const items = [
+    ['Files', nf(loc.files), (DATA.meta&&nf(DATA.meta.files))+' tracked'],
+    ['Lines of code', nf(loc.code), nf(loc.total)+' total'],
+    ['Comments', nf(loc.comment), (loc.code? (loc.comment/(loc.code||1)*100).toFixed(1):'0')+'% of code'],
+    ['Functions', nf(loc.funcs), 'averaging '+(loc.funcs&&loc.code? Math.round(loc.code/loc.funcs):0)+' lines'],
+    ['Languages', String((DATA.languages||[]).length), (DATA.languages&&DATA.languages[0])?DATA.languages[0].name:'—'],
+    ['Commits', nf(his.commits), nf(his.authors)+' authors'],
+    ['Active for', his.first ? Math.round((new Date(his.last)-new Date(his.first))/86400000/30.4)+' mo' : '—', 'bus factor '+(his.busFactor||0)],
+    ['External deps', String(((DATA.dependencies||{}).external||[]).length), ((DATA.dependencies||{}).ecosystems||[]).join(', ')||'none'],
+  ];
+  items.forEach(([k,v,s2])=>{
+    const c = el('div','stat');
+    c.appendChild(el('div','k',k));
+    c.appendChild(el('div','v',v));
+    c.appendChild(el('div','s',esc(s2||'')));
+    s.appendChild(c);
+  });
+}
+
+function renderLanguages(){
+  const langs = (DATA.languages||[]).slice(0,9);
+  const box = $('#lang-bars'); box.innerHTML='';
+  const max = Math.max(...langs.map(l=>l.code), 1);
+  langs.forEach(l => {
+    const row = el('div','bar-row');
+    row.style.gridTemplateColumns = '130px 1fr 130px';
+    row.appendChild(el('div','lbl', `<span class="pill" style="background:${l.color}"></span>${esc(l.name)}`));
+    const track = el('div','track'); const fill = el('div','fill');
+    fill.style.background = l.color; track.appendChild(fill); row.appendChild(track);
+    row.appendChild(el('div','num', l.pct.toFixed(1)+'% · '+nf(l.code)));
+    box.appendChild(row);
+    requestAnimationFrame(()=>{ fill.style.width = Math.max(1.5, l.code/max*100)+'%'; });
+  });
+  const lg = $('#lang-legend'); lg.innerHTML='';
+  (DATA.languages||[]).forEach(l=>{
+    const d = el('div','', `<span class="pill" style="background:${l.color}"></span>${esc(l.name)} <span class="tiny">${nf(l.files)}f</span>`);
+    lg.appendChild(d);
+  });
+}
+
+/* ----------------------------------------------------------------- treemap */
+let tmMetric = 'value', tmColor = 'heat', tmStack = [];
+
+function treemapValues(node){
+  return (node.children||[]).filter(c => (c[tmMetric]||0) > 0);
+}
+
+function renderTreemap(){
+  const svg = $('#treemap');
+  const root = tmStack.length ? tmStack[tmStack.length-1] : DATA.tree;
+  if (!root) return;
+  const W = svg.clientWidth || 900, H = 520;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+  const items = treemapValues(root).map(c => ({node:c, value:c[tmMetric]||0}))
+                                   .sort((a,b)=>b.value-a.value);
+  const rects = squarify(items, {x:0,y:0,w:W,h:H});
+  const g = svgEl('g');
+  rects.forEach(r => {
+    const n = r.node;
+    const color = tmColor === 'lang' ? fade(n.color || '#7D8590', 0.85) : heatColor(n.heat||0);
+    const cell = svgEl('g'); cell.setAttribute('class','tm-cell');
+    const rect = svgEl('rect');
+    rect.setAttribute('x', r.x.toFixed(2)); rect.setAttribute('y', r.y.toFixed(2));
+    rect.setAttribute('width', Math.max(0,r.w).toFixed(2)); rect.setAttribute('height', Math.max(0,r.h).toFixed(2));
+    rect.setAttribute('fill', color);
+    rect.setAttribute('rx', 3);
+    cell.appendChild(rect);
+    if (r.w > 52 && r.h > 22){
+      const t = svgEl('text'); t.setAttribute('class','tm-label');
+      t.setAttribute('x', r.x+6); t.setAttribute('y', r.y+15);
+      t.textContent = fit(n.name, r.w-10, 6.2);
+      cell.appendChild(t);
+      if (r.h > 36){
+        const t2 = svgEl('text'); t2.setAttribute('class','tm-sub');
+        t2.setAttribute('x', r.x+6); t2.setAttribute('y', r.y+29);
+        t2.textContent = fmtMetric(n);
+        cell.appendChild(t2);
+      }
+    }
+    cell.addEventListener('click', ()=>{ if (n.isDir){ tmStack.push(n); renderTreemap(); } });
+    const title = svgEl('title'); title.textContent = `${n.path||n.name}\n${fmtMetric(n)}`;
+    cell.appendChild(title);
+    g.appendChild(cell);
+  });
+  svg.appendChild(g);
+  renderCrumbs();
+}
+
+function fmtMetric(n){
+  const v = n[tmMetric]||0;
+  if (tmMetric==='value') return nf(v)+' lines' + (n.files? ' · '+nf(n.files)+' files':'');
+  if (tmMetric==='complexity') return nf(v)+' decision points';
+  return nf(v)+' lines changed';
+}
+
+function fit(s, w, perChar){
+  const max = Math.floor(w/perChar);
+  return s.length <= max ? s : s.slice(0, Math.max(1,max-1))+'…';
+}
+
+function renderCrumbs(){
+  const c = $('#tm-crumbs'); c.innerHTML = '';
+  const trail = [{name: (DATA.meta&&DATA.meta.name)||'root', node:null}].concat(
+    tmStack.map((n,i)=>({name:n.name, node:i})));
+  trail.forEach((t,i)=>{
+    const b = el('div','crumb'+(i===trail.length-1?' active':''), esc(t.name));
+    b.addEventListener('click', ()=>{ tmStack = tmStack.slice(0, i); renderTreemap(); });
+    c.appendChild(b);
+    if (i < trail.length-1) c.appendChild(el('span','tiny','/'));
+  });
+}
+
+function svgEl(t){ return document.createElementNS('http://www.w3.org/2000/svg', t); }
+
+/* Squarified treemap (Bruls, Huizing & van Wijk). */
+function squarify(items, rect){
+  const out = [];
+  if (!items.length) return out;
+  const total = items.reduce((s,i)=>s+i.value,0) || 1;
+  const area = rect.w * rect.h;
+  const scaled = items.map(i => ({node:i.node, area:i.value/total*area}));
+  let row = [], free = {...rect}, i = 0;
+  while (i < scaled.length){
+    const c = scaled[i];
+    const w = Math.min(free.w, free.h) || 1;
+    if (row.length === 0 || worst(row, w, free) >= worst(row.concat([c]), w, free)){
+      row.push(c); i++;
+    } else {
+      free = layoutRow(row, free, out, w); row = [];
+    }
+  }
+  if (row.length) layoutRow(row, free, out, Math.min(free.w, free.h)||1);
+  return out;
+}
+function worst(row, side, free){
+  const a = row.reduce((s,r)=>s+r.area,0);
+  if (a <= 0) return Infinity;
+  const max = Math.max(...row.map(r=>r.area)), min = Math.min(...row.map(r=>r.area));
+  if (min <= 0) return Infinity;
+  const s2 = side*side, a2 = a*a;
+  return Math.max(s2*max/a2, a2/(s2*min));
+}
+function layoutRow(row, free, out, side){
+  const a = row.reduce((s,r)=>s+r.area,0);
+  const horizontal = free.w >= free.h;
+  const thickness = a / (horizontal ? free.h : free.w) || 0;
+  let x = free.x, y = free.y;
+  row.forEach(r => {
+    const len = thickness ? r.area/thickness : 0;
+    if (horizontal){ out.push({node:r.node, x, y, w:thickness, h:len}); y += len; }
+    else { out.push({node:r.node, x, y, w:len, h:thickness}); x += len; }
+  });
+  return horizontal
+    ? {x:free.x+thickness, y:free.y, w:Math.max(0,free.w-thickness), h:free.h}
+    : {x:free.x, y:free.y+thickness, w:free.w, h:Math.max(0,free.h-thickness)};
+}
+
+/* ------------------------------------------------------------------- graph */
+function renderDepGraph(){
+  const svg = $('#depgraph');
+  const d = DATA.dependencies || {};
+  const nodes = Object.values(d.nodes||{});
+  const edges = d.edges||[];
+  const W = svg.clientWidth || 900, H = 460;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+  $('#dep-summary').textContent = `${nodes.length} packages · ${edges.length} internal edges · ${((d.external)||[]).length} external`;
+
+  const cyc = new Set();
+  (d.cycles||[]).forEach(c => { for(let i=0;i<c.length;i++){ cyc.add(c[i]+'>'+c[(i+1)%c.length]); } });
+
+  const byId = {};
+  let plot = nodes.slice();
+  if (plot.length > 70){
+    plot = plot.sort((a,b)=>(b.fanIn+b.fanOut)-(a.fanIn+a.fanOut)).slice(0,70);
+  }
+  plot.forEach((n,i) => { byId[n.id]=n; });
+  const ids = new Set(plot.map(n=>n.id));
+  const links = edges.filter(e => ids.has(e.from) && ids.has(e.to));
+
+  const n = plot.length;
+  plot.forEach((p,i) => {
+    const a = i/n*Math.PI*2, r = Math.min(W,H)*0.34;
+    p.x = W/2 + Math.cos(a)*r + (Math.random()-.5)*30;
+    p.y = H/2 + Math.sin(a)*r + (Math.random()-.5)*30;
+    p.vx = 0; p.vy = 0;
+  });
+
+  const maxCode = Math.max(...plot.map(p=>p.code||1), 1);
+  plot.forEach(p => { p.r = 4 + Math.sqrt((p.code||0)/maxCode)*13; });
+
+  // Simple force simulation: repulsion + spring + gravity.
+  const k = Math.sqrt((W*H)/Math.max(1,n));
+  for (let it=0; it<380; it++){
+    const cool = 1 - it/380;
+    for (let i=0;i<n;i++){
+      for (let j=i+1;j<n;j++){
+        const a=plot[i], b=plot[j];
+        let dx=b.x-a.x, dy=b.y-a.y;
+        let dist=Math.hypot(dx,dy)||0.01;
+        if (dist > k*3) continue;
+        const f = (k*k)/dist;
+        const fx = dx/dist*f, fy = dy/dist*f;
+        a.vx -= fx; a.vy -= fy; b.vx += fx; b.vy += fy;
+      }
+    }
+    links.forEach(e => {
+      const a = byId[e.from], b = byId[e.to];
+      if(!a||!b) return;
+      let dx=b.x-a.x, dy=b.y-a.y;
+      const dist=Math.hypot(dx,dy)||0.01;
+      const f = (dist*dist)/k * 0.02;
+      const fx=dx/dist*f, fy=dy/dist*f;
+      a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+    });
+    plot.forEach(p => {
+      p.vx += (W/2-p.x)*0.012; p.vy += (H/2-p.y)*0.012;
+      p.x += p.vx*0.06*cool; p.y += p.vy*0.06*cool;
+      p.vx *= 0.82; p.vy *= 0.82;
+      p.x = Math.max(p.r+2, Math.min(W-p.r-2, p.x));
+      p.y = Math.max(p.r+2, Math.min(H-p.r-2, p.y));
+    });
+  }
+
+  const gLinks = svgEl('g'), gNodes = svgEl('g');
+  links.forEach(e => {
+    const a = byId[e.from], b = byId[e.to];
+    if(!a||!b) return;
+    const l = svgEl('line');
+    l.setAttribute('class', 'link' + (cyc.has(e.from+'>'+e.to) ? ' cycle' : ''));
+    l.setAttribute('x1',a.x); l.setAttribute('y1',a.y);
+    l.setAttribute('x2',b.x); l.setAttribute('y2',b.y);
+    gLinks.appendChild(l);
+    e._line = l;
+  });
+  plot.forEach(p => {
+    const g = svgEl('g'); g.setAttribute('class','node');
+    const c = svgEl('circle');
+    c.setAttribute('r', p.r); c.setAttribute('cx', p.x); c.setAttribute('cy', p.y);
+    const heat = Math.min(1, (p.fanIn||0)/8);
+    c.setAttribute('fill', p.fanIn > 0 ? `rgba(163,113,247,${0.35+heat*0.6})` : 'rgba(88,166,255,0.28)');
+    const t = svgEl('text');
+    t.setAttribute('x', p.x); t.setAttribute('y', p.y + p.r + 9);
+    t.setAttribute('text-anchor','middle');
+    t.textContent = p.id.split('/').slice(-1)[0] || p.id;
+    g.appendChild(c); g.appendChild(t);
+    const title = svgEl('title');
+    title.textContent = `${p.id}\n${nf(p.code)} lines · ${nf(p.files)} files\nimported by ${p.fanIn} · imports ${p.fanOut}`;
+    g.appendChild(title);
+
+    let dragging = false;
+    g.addEventListener('pointerdown', ev => { dragging = true; g.setPointerCapture(ev.pointerId); });
+    g.addEventListener('pointermove', ev => {
+      if(!dragging) return;
+      const pt = svg.getScreenCTM().inverse().matrixTransform(new DOMPoint(ev.clientX, ev.clientY));
+      p.x = pt.x; p.y = pt.y;
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y);
+      t.setAttribute('x', p.x); t.setAttribute('y', p.y + p.r + 9);
+      links.forEach(e => {
+        const a = byId[e.from], b = byId[e.to];
+        if (!e._line) return;
+        if (a===p) { e._line.setAttribute('x1',p.x); e._line.setAttribute('y1',p.y); }
+        if (b===p) { e._line.setAttribute('x2',p.x); e._line.setAttribute('y2',p.y); }
+      });
+    });
+    g.addEventListener('pointerup', ev => { dragging = false; });
+    gNodes.appendChild(g);
+  });
+  svg.appendChild(gLinks); svg.appendChild(gNodes);
+
+  const cycBox = $('#cycles'); cycBox.innerHTML='';
+  if ((d.cycles||[]).length){
+    const c = el('div','card'); c.style.marginTop='16px';
+    c.appendChild(el('h3','',`<span style="color:var(--red)">✗</span> ${d.cycles.length} import cycle(s)`));
+    d.cycles.forEach(cy => c.appendChild(el('div','path', esc(cy.join(' → ')+' → '+cy[0]))));
+    cycBox.appendChild(c);
+  }
+}
+
+/* ---------------------------------------------------------------- activity */
+function renderActivity(){
+  const h = DATA.history || {};
+  const months = (h.byMonth||[]).slice(-60);
+  const svg = $('#timeline');
+  const W = svg.clientWidth || 900, H = 150;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+  if (!months.length) return;
+  const max = Math.max(...months.map(m=>m.value), 1);
+  const bw = W/months.length;
+  const pts = months.map((m,i)=>[i*bw+bw/2, H-14-(m.value/max)*(H-40)]);
+  const area = svgEl('path');
+  area.setAttribute('d', `M0,${H-14} ` + pts.map(p=>`L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ` L${W},${H-14} Z`);
+  area.setAttribute('fill','rgba(163,113,247,0.22)');
+  const line = svgEl('path');
+  line.setAttribute('d', 'M' + pts.map(p=>`${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' L'));
+  line.setAttribute('fill','none'); line.setAttribute('stroke','var(--accent)'); line.setAttribute('stroke-width','1.8');
+  svg.appendChild(area); svg.appendChild(line);
+  months.forEach((m,i)=>{
+    if (i % Math.ceil(months.length/12) !== 0) return;
+    const t = svgEl('text');
+    t.setAttribute('x', i*bw+bw/2); t.setAttribute('y', H-2);
+    t.setAttribute('text-anchor','middle'); t.setAttribute('font-size','9'); t.setAttribute('fill','var(--faint)');
+    t.textContent = m.label.slice(2);
+    svg.appendChild(t);
+  });
+
+  const wk = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const wd = $('#weekday'); wd.innerHTML='';
+  const maxW = Math.max(...(h.byWeekday||[0]), 1);
+  (h.byWeekday||[]).forEach((v,i)=>{
+    wd.appendChild(barRow(wk[i], v, maxW, 'var(--blue)', nf(v)));
+  });
+
+  const hm = $('#hourmap'); hm.innerHTML='';
+  const maxH = Math.max(...(h.byHour||[0]), 1);
+  (h.byHour||[]).forEach(v=>{
+    const c = el('div','heat-cell');
+    c.style.background = v ? `rgba(88,166,255,${0.15+0.85*(v/maxH)})` : '#1c2128';
+    c.title = v+' commits';
+    hm.appendChild(c);
+  });
+
+  const ct = $('#ctypes'); ct.innerHTML='';
+  const types = Object.entries(h.types||{}).sort((a,b)=>b[1]-a[1]);
+  const total = types.reduce((s,[,v])=>s+v,0)||1;
+  ct.appendChild(el('h3','','Commit types'));
+  const box = el('div');
+  types.forEach(([k,v])=>{ box.appendChild(barRow(k, v, total, 'var(--purple,'+'var(--accent))', (v/total*100).toFixed(0)+'%')); });
+  ct.appendChild(box);
+}
+
+/* ------------------------------------------------------------------- tables */
+function renderContributors(){
+  const box = $('#contributors'); box.innerHTML='';
+  const cs = DATA.contributors||[];
+  if (!cs.length){ box.appendChild(el('div','muted','No commits yet.')); return; }
+  const max = Math.max(...cs.map(c=>c.commits), 1);
+  cs.slice(0,12).forEach(c => {
+    const row = el('div','bar-row');
+    row.style.gridTemplateColumns = '170px 1fr 250px';
+    row.appendChild(el('div','lbl', esc(c.name)));
+    const track = el('div','track'); const fill = el('div','fill');
+    fill.style.background = 'var(--blue)'; track.appendChild(fill); row.appendChild(track);
+    row.appendChild(el('div','num', `${nf(c.commits)} commits · +${nf(c.insertions)} -${nf(c.deletions)}`));
+    box.appendChild(row);
+    requestAnimationFrame(()=>{ fill.style.width = Math.max(1.5, c.commits/max*100)+'%'; });
+  });
+  if (DATA.history && DATA.history.busFactor){
+    box.appendChild(el('div','tiny', `Bus factor: ${DATA.history.busFactor} author(s) account for 80% of all changes. Active days, files touched and top directories are in the JSON export.`)).style.marginTop='12px';
+  }
+}
+
+function renderHotspots(){
+  const box = $('#hotspots'); box.innerHTML='';
+  const hs = DATA.hotspots||[];
+  if (!hs.length){ box.appendChild(el('div','muted','No hotspots — churn and complexity are not stacking up anywhere.')); return; }
+  const t = el('table');
+  t.appendChild(el('thead','', '<tr><th>File</th><th style="width:90px">Risk</th><th style="width:300px">Why</th></tr>'));
+  const tb = el('tbody');
+  hs.forEach(h => {
+    const tr = el('tr');
+    const td1 = el('td');
+    td1.appendChild(el('div','path', esc(shortPath(h.path, 60))));
+    td1.appendChild(el('div','tiny', `${h.lang} · ${nf(h.code)} lines · ${h.commits} commits · ${h.authors} author(s)`));
+    tr.appendChild(td1);
+    const td2 = el('td');
+    const track = el('div','track'); const fill = el('div','fill');
+    fill.style.background = scoreColor(100-h.risk);
+    track.appendChild(fill); td2.appendChild(track);
+    td2.appendChild(el('div','tiny', Math.round(h.risk)+''));
+    tr.appendChild(td2);
+    const td3 = el('td');
+    (h.reasons||[]).forEach(r => td3.appendChild(el('span','tag '+(r.includes('single-author')||r.includes('stale')?'red':'yellow'), esc(r))));
+    tr.appendChild(td3);
+    tb.appendChild(tr);
+    requestAnimationFrame(()=>{ fill.style.width = Math.min(100, h.risk)+'%'; });
+  });
+  t.appendChild(tb); box.appendChild(t);
+
+  const rc = $('#recent'); rc.innerHTML='';
+  const t2 = el('table');
+  t2.appendChild(el('thead','','<tr><th style="width:80px">Hash</th><th style="width:130px">Author</th><th style="width:100px">Date</th><th>Message</th></tr>'));
+  const tb2 = el('tbody');
+  (DATA.history && DATA.history.recent || []).forEach(c => {
+    const tr = el('tr');
+    tr.appendChild(el('td','mono', esc(c.hash)));
+    tr.appendChild(el('td','', esc(c.author)));
+    tr.appendChild(el('td','tiny', new Date(c.date).toISOString().slice(0,10)));
+    const td = el('td');
+    td.appendChild(el('span','tag '+({feat:'green',fix:'yellow',docs:'blue',refactor:'blue',test:'blue',chore:''}[c.type]||''), esc(c.type)));
+    td.appendChild(el('span','', esc(c.subject)));
+    tr.appendChild(td);
+    tb2.appendChild(tr);
+  });
+  t2.appendChild(tb2); rc.appendChild(t2);
+}
+
+function renderComplexity(){
+  const c = DATA.complexity||{};
+  const dist = $('#cplx-dist'); dist.innerHTML='';
+  const max = Math.max(...(c.distribution||[]).map(d=>d.value), 1);
+  (c.distribution||[]).forEach(d => {
+    dist.appendChild(barRow(d.label, d.value, max, 'var(--accent)', nf(d.value)));
+  });
+  dist.appendChild(el('div','tiny', `Average ${(c.avgPerFile||0).toFixed(1)} decision points per file · ${nf(c.total)} in total. Density ${(c.avgDensity||0).toFixed(1)} per 100 lines.`)).style.marginTop='10px';
+
+  const top = $('#cplx-top'); top.innerHTML='';
+  const t = el('table');
+  t.appendChild(el('thead','','<tr><th>File</th><th style="width:70px">Score</th><th style="width:70px">Lines</th></tr>'));
+  const tb = el('tbody');
+  (c.top||[]).slice(0,12).forEach(f => {
+    const tr = el('tr');
+    tr.appendChild(el('td','path', esc(shortPath(f.path, 52))));
+    tr.appendChild(el('td','mono', nf(f.complexity)));
+    tr.appendChild(el('td','mono', nf(f.code)));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); top.appendChild(t);
+}
+
+function renderChurn(){
+  const box = $('#churn-table'); box.innerHTML='';
+  const t = el('table');
+  t.appendChild(el('thead','','<tr><th>File</th><th style="width:70px">Commits</th><th style="width:90px">+ / -</th><th style="width:110px">Authors</th><th style="width:110px">Last touch</th></tr>'));
+  const tb = el('tbody');
+  (DATA.churn||[]).slice(0,15).forEach(c => {
+    const tr = el('tr');
+    tr.appendChild(el('td','path', esc(shortPath(c.path, 58))));
+    tr.appendChild(el('td','mono', nf(c.commits)));
+    tr.appendChild(el('td','mono', `<span style="color:var(--green)">+${nf(c.insertions)}</span> <span style="color:var(--red)">-${nf(c.deletions)}</span>`));
+    tr.appendChild(el('td','', esc(c.topAuthor||'') + (c.authors>1? ` <span class="tiny">+${c.authors-1}</span>`:'')));
+    tr.appendChild(el('td','tiny', esc(c.lastTouched) + ` <span class="tiny">(${c.daysSince}d)</span>`));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); box.appendChild(t);
+}
+
+function renderDebt(){
+  const box = $('#debt-card'); box.innerHTML='';
+  const d = DATA.todos||{};
+  if (!d.total){ box.appendChild(el('div','muted','No TODO, FIXME or HACK markers found. Suspiciously clean.')); return; }
+  const kinds = Object.entries(d.byKind||{}).sort((a,b)=>b[1]-a[1]);
+  const max = Math.max(...kinds.map(([,v])=>v), 1);
+  kinds.forEach(([k,v]) => box.appendChild(barRow(k, v, max, 'var(--orange)', nf(v))));
+  box.appendChild(el('div','tiny', `${d.total} markers · ${d.density.toFixed(1)} per 1 000 lines · ${d.stale} older than 6 months`)).style.marginTop='10px';
+  const t = el('table'); t.style.marginTop='14px';
+  t.appendChild(el('thead','','<tr><th style="width:70px">Kind</th><th style="width:340px">Location</th><th>Note</th></tr>'));
+  const tb = el('tbody');
+  (d.items||[]).slice(0,40).forEach(i => {
+    const tr = el('tr');
+    tr.appendChild(el('td','', `<span class="tag ${i.kind==='FIXME'||i.kind==='BUG'?'red':'yellow'}">${esc(i.kind)}</span>`));
+    tr.appendChild(el('td','path', esc(shortPath(i.file,40)+':'+i.line) + (i.stale? ' <span class="tag red">stale</span>':'')));
+    tr.appendChild(el('td','muted', esc(i.text||'')));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); box.appendChild(t);
+}
+
+function renderExternal(){
+  const box = $('#external-card'); box.innerHTML='';
+  const d = DATA.dependencies||{};
+  const ext = d.external||[];
+  if (!ext.length){ box.appendChild(el('div','muted','No third-party dependencies declared.')); return; }
+  const byEco = {};
+  ext.forEach(e => { (byEco[e.ecosystem] = byEco[e.ecosystem]||[]).push(e); });
+  const t = el('table');
+  t.appendChild(el('thead','','<tr><th style="width:130px">Ecosystem</th><th style="width:60px">Count</th><th>Packages</th></tr>'));
+  const tb = el('tbody');
+  Object.entries(byEco).sort((a,b)=>b[1].length-a[1].length).forEach(([eco, list]) => {
+    const tr = el('tr');
+    tr.appendChild(el('td','', esc(eco)));
+    tr.appendChild(el('td','mono', String(list.length)));
+    const td = el('td');
+    list.slice(0,40).forEach(e => {
+      td.appendChild(el('span','tag'+(e.direct?'':' blue'), esc(e.name + (e.version? '@'+e.version : ''))));
+    });
+    if (list.length > 40) td.appendChild(el('span','tiny', ` +${list.length-40} more`));
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); box.appendChild(t);
+  if ((d.unpinned||[]).length){
+    box.appendChild(el('div','tiny', `${d.unpinned.length} dependency(ies) use floating version ranges: ${d.unpinned.slice(0,8).join(', ')}`)).style.marginTop='12px';
+  }
+}
+
+/* -------------------------------------------------------------------- boot */
+function boot(){
+  renderHeader();
+  renderHealth();
+  renderStats();
+  renderLanguages();
+  renderTreemap();
+  renderDepGraph();
+  renderActivity();
+  renderContributors();
+  renderHotspots();
+  renderComplexity();
+  renderChurn();
+  renderDebt();
+  renderExternal();
+
+  document.querySelectorAll('[data-tm]').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('[data-tm]').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      tmMetric = b.dataset.tm; renderTreemap();
+    });
+  });
+  document.querySelectorAll('[data-tm-color]').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('[data-tm-color]').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      tmColor = b.dataset.tmColor; renderTreemap();
+    });
+  });
+  let t; window.addEventListener('resize', ()=>{ clearTimeout(t); t=setTimeout(()=>{ renderTreemap(); renderDepGraph(); renderActivity(); }, 200); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+</script>
+</body>
+</html>
